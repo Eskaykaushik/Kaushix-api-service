@@ -444,21 +444,45 @@ def stream_chat_response(
     screen: dict | None = None,
 ):
 
-    client = get_client()
-
     def emit(content: str):
         return f"data: {json.dumps({'content': content})}\n\n"
 
+    cached = _cache_get(message, agent_name) if not history or len(history) <= 1 else None
+    if cached is not None:
+        logger.info("Stream cache hit for [%s]: %s", agent_name, message[:60])
+        text = cached.get("response", "") if isinstance(cached, dict) else cached
+        yield emit(text)
+        yield "data: [DONE]\n\n"
+        return
+
+    client = get_client()
+    stripper = make_think_stripper()
+    yielded_any = False
+
     try:
         stream = _complete(client, agent_name, message, history, stream=True, screen=screen)
+
+        for chunk in stream:
+            if not chunk.choices:
+                continue
+            delta = chunk.choices[0].delta
+            if delta and delta.content:
+                for piece in stripper(delta.content):
+                    yielded_any = True
+                    yield emit(piece)
+
     except Exception as exc:
-        logger.exception("Streaming request failed, trying non-stream fallback")
-        try:
-            content = _complete(client, agent_name, message, history, stream=False, screen=screen)
-            yield emit(content)
-        except Exception as exc2:
-            logger.exception("Non-stream fallback failed")
-            yield f"data: {json.dumps({'error': str(exc2)})}\n\n"
+        logger.exception("Stream interrupted, trying non-stream fallback")
+        if not yielded_any:
+            try:
+                content = _complete(client, agent_name, message, history, stream=False, screen=screen)
+                yield emit(content)
+            except Exception as exc2:
+                logger.exception("Non-stream fallback failed")
+                yield f"data: {json.dumps({'error': str(exc2)})}\n\n"
+        else:
+            yield f"data: {json.dumps({'error': str(exc)})}\n\n"
+
     yield "data: [DONE]\n\n"
 
 
@@ -490,30 +514,3 @@ def warmup():
     except Exception as exc:
         logger.warning("Warmup client init failed (non-fatal): %s", exc)
         return
-
-    stripper = make_think_stripper()
-    yielded_any = False
-
-    try:
-        for chunk in stream:
-            if not chunk.choices:
-                continue
-            delta = chunk.choices[0].delta
-            if delta and delta.content:
-                for piece in stripper(delta.content):
-                    yielded_any = True
-                    yield emit(piece)
-
-    except Exception as exc:
-        logger.exception("Stream interrupted, trying non-stream fallback")
-        if not yielded_any:
-            try:
-                content = _complete(client, agent_name, message, history, stream=False)
-                yield emit(content)
-            except Exception as exc2:
-                logger.exception("Non-stream fallback failed")
-                yield f"data: {json.dumps({'error': str(exc2)})}\n\n"
-        else:
-            yield f"data: {json.dumps({'error': str(exc)})}\n\n"
-
-    yield "data: [DONE]\n\n"

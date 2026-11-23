@@ -49,7 +49,7 @@ Shared FastAPI backend for Kaushix Labs and static websites. It exposes a simple
 | `/api/research` | `groq/compound-mini`    |
 | `/api/compound` | `groq/compound`         |
 | `/api/agent`    | `qwen/qwen3-32b`        |
-| `/api/teacher`  | `llama-3.3-70b-versatile` |
+| `/api/teacher`  | `qwen/qwen3.6-27b` |
 | `/api/coder`    | `deepseek-r1-distill-llama-70b` |
 | `/api/poet`     | `gemma2-9b-it`          |
 
