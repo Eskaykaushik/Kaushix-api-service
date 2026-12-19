@@ -43,9 +43,9 @@ def build_chat_router(agents: dict[str, dict]) -> APIRouter:
         else:
             history = [turn.model_dump() for turn in request.history]
 
-        screen = (
-            request.ui_state or (stored or {}).get("ui_state")
-        ) if request.session_id else None
+        screen = request.ui_state or (
+            (stored or {}).get("ui_state") if request.session_id else None
+        )
 
         if stream:
             return StreamingResponse(
@@ -70,7 +70,9 @@ def build_chat_router(agents: dict[str, dict]) -> APIRouter:
                     "tool_calls": result.get("tool_calls", []) if isinstance(result, dict) else [],
                 }
 
-            result = services.generate_chat_response(request.message, agent_name, history)
+            result = services.generate_chat_response(
+                request.message, agent_name, history, screen=screen
+            )
 
             if isinstance(result, dict):
                 return {

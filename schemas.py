@@ -18,3 +18,4 @@ class AssistantRequest(BaseModel):
 class TeacherRequest(BaseModel):
     message: str
     history: list[ChatMessage] = Field(default_factory=list)
+    ui_state: dict | None = None

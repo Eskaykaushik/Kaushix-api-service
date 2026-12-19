@@ -175,6 +175,13 @@ def describe_screen(ui_state: dict | None) -> str:
 
     parts: list[str] = []
 
+    page = ui_state.get("page") if isinstance(ui_state.get("page"), dict) else ui_state
+    kind = page.get("kind") if isinstance(page, dict) else None
+    title = page.get("title") if isinstance(page, dict) else None
+    if kind or title:
+        label = f"DocNest {kind}" if kind else "DocNest page"
+        parts.append(f'{label}: "{title}"' if title else label)
+
     intent = ui_state.get("intent") or {}
     task = intent.get("task")
     if task:
